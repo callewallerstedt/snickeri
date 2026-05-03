@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin – Wallerstedt Snickeri</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body class="admin-body">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark"></span>
+        <span class="brand-text">Wallerstedt Snickeri</span>
+      </a>
+      <nav class="nav">
+        <span class="admin-tag">Admin</span>
+        <a href="/">Till sajten</a>
+        <button id="logout-btn" class="btn-link" hidden>Logga ut</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container admin-main">
+    <section id="login-section" hidden>
+      <div class="login-card">
+        <h2>Logga in</h2>
+        <p class="muted">Endast för administratör.</p>
+        <form id="login-form">
+          <label>Lösenord
+            <input type="password" id="password" autocomplete="current-password" required autofocus>
+          </label>
+          <button type="submit" class="btn btn-primary btn-block">Logga in</button>
+          <p id="login-error" class="error" hidden></p>
+        </form>
+      </div>
+    </section>
+
+    <section id="admin-section" hidden>
+      <div class="admin-header">
+        <h2>Portfolio</h2>
+        <button id="new-btn" class="btn btn-primary">+ Nytt projekt</button>
+      </div>
+      <p class="muted">Beskrivningar stödjer <strong>Markdown</strong>: <code>#</code>/<code>##</code> rubriker, <code>**fet**</code>, <code>*kursiv*</code>, listor med <code>-</code>.</p>
+      <div id="items"></div>
+    </section>
+  </main>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card">
+      <button type="button" class="modal-close" aria-label="Stäng">×</button>
+      <h3 id="modal-title">Redigera projekt</h3>
+      <form id="item-form">
+        <label>Titel
+          <input type="text" id="f-title" required maxlength="120">
+        </label>
+        <div id="slug-row" class="muted slug-row" hidden>URL: <code id="slug-preview"></code></div>
+        <label>Pris <span class="muted">(valfritt – t.ex. "4 500 kr" eller "Från 3 200 kr". Lämna tomt för "Pris på förfrågan")</span>
+          <input type="text" id="f-price" maxlength="60" placeholder="Lämna tomt för offert">
+        </label>
+        <label>Beskrivning <span class="muted">(Markdown stöds)</span>
+          <textarea id="f-desc" rows="9" placeholder="Beskriv projektet…"></textarea>
+        </label>
+        <details class="md-help">
+          <summary>Markdown-hjälp</summary>
+          <div class="md-help-grid">
+            <div><code># Rubrik 1</code></div>
+            <div><code>## Rubrik 2</code></div>
+            <div><code>**fet text**</code></div>
+            <div><code>*kursiv*</code></div>
+            <div><code>- punktlista</code></div>
+            <div><code>1. numrerad</code></div>
+          </div>
+        </details>
+        <div class="md-preview-wrap">
+          <span class="muted">Förhandsvisning:</span>
+          <div id="md-preview" class="md-preview"></div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Spara</button>
+          <button type="button" id="cancel-btn" class="btn btn-ghost">Avbryt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

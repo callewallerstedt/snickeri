@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wallerstedt Snickeri – Skräddarsytt snickeri i Vallda</title>
+  <meta name="description" content="Wallerstedt Snickeri – möbler och snickerier på beställning. Calle Wallerstedt, Vallda utanför Kungsbacka.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark"></span>
+        <span class="brand-text">Wallerstedt Snickeri</span>
+      </a>
+      <nav class="nav">
+        <a href="/#portfolio">Portfolio</a>
+        <a href="/kontakt">Kontakt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-inner">
+        <h1>Har du en idé?<br>Vi gör den till verklighet.</h1>
+        <div class="cta-row">
+          <a href="#portfolio" class="btn btn-primary">Se mina projekt</a>
+          <a href="/kontakt" class="btn btn-ghost">Berätta din idé</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="portfolio" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Projekt</h2>
+          <p>Ett urval av vad jag byggt. Vill du ha något liknande – eller helt annat? Hör av dig.</p>
+        </div>
+        <div id="portfolio-grid" class="portfolio-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <div class="footer-brand">Wallerstedt Snickeri</div>
+        <p class="muted-sm">Calle Wallerstedt · Vallda, Kungsbacka</p>
+        <p class="footer-note">Skicka gärna ett SMS eller mejl så återkommer jag med detaljer.</p>
+      </div>
+      <div>
+        <a href="sms:+46734400798" class="footer-link">073-440 07 98 (SMS)</a>
+        <a href="mailto:contact.wallerstedt@gmail.com" class="footer-link">contact.wallerstedt@gmail.com</a>
+        <a href="/kontakt" class="footer-link">Kontaktsida →</a>
+      </div>
+      <div class="muted-sm">© <span id="year"></span> Wallerstedt Snickeri</div>
+    </div>
+  </footer>
+
+  <aside id="notice" class="notice" hidden>
+    <button type="button" class="notice-close" aria-label="Stäng">×</button>
+    <div class="notice-eyebrow">Aktuellt</div>
+    <h4>Sommaren är snart här</h4>
+    <p>Dags att fräscha upp uteplatsen? Ett nytt utebord eller en trädgårdssoffa är perfekt för sommarkvällar med grill och vänner. Har du en idé? Hör av dig så snackar vi om vad vi kan bygga.</p>
+    <a href="/kontakt" class="notice-cta">Berätta din idé →</a>
+  </aside>
+
+  <script src="/app.js"></script>
+</body>
+</html>

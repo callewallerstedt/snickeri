@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kontakt – Wallerstedt Snickeri</title>
+  <meta name="description" content="Kontakta Wallerstedt Snickeri – Calle Wallerstedt, Vallda utanför Kungsbacka.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark"></span>
+        <span class="brand-text">Wallerstedt Snickeri</span>
+      </a>
+      <nav class="nav">
+        <a href="/#portfolio">Portfolio</a>
+        <a href="/kontakt" class="active">Kontakt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="container narrow">
+        <div class="page-head">
+          <h1>Kontakt</h1>
+          <p class="lead">Har du en idé eller en fråga? Skicka ett meddelande så återkommer jag med detaljer.</p>
+        </div>
+
+        <div class="contact-card">
+          <a href="sms:+46734400798" class="contact-item">
+            <div class="contact-item-label">SMS · föredras</div>
+            <div class="contact-item-value">073-440 07 98</div>
+          </a>
+          <a href="mailto:contact.wallerstedt@gmail.com" class="contact-item">
+            <div class="contact-item-label">E-post</div>
+            <div class="contact-item-value">contact.wallerstedt@gmail.com</div>
+          </a>
+          <div class="contact-item static">
+            <div class="contact-item-label">Område</div>
+            <div class="contact-item-value">Vallda, Kungsbacka</div>
+          </div>
+          <div class="contact-item static">
+            <div class="contact-item-label">Leverans</div>
+            <div class="contact-item-value">Göteborg &amp; Kungsbacka mot avgift</div>
+          </div>
+        </div>
+
+        <p class="muted contact-note">SMS är att föredra – då har jag det skrivet och kan återkomma med detaljer när jag har möjlighet. Leveransavgiften beror på avstånd och vad som ska levereras.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <div class="footer-brand">Wallerstedt Snickeri</div>
+        <p class="muted-sm">Calle Wallerstedt · Vallda, Kungsbacka</p>
+        <p class="footer-note">Skicka gärna ett SMS eller mejl så återkommer jag med detaljer.</p>
+      </div>
+      <div>
+        <a href="sms:+46734400798" class="footer-link">073-440 07 98 (SMS)</a>
+        <a href="mailto:contact.wallerstedt@gmail.com" class="footer-link">contact.wallerstedt@gmail.com</a>
+        <a href="/kontakt" class="footer-link">Kontaktsida →</a>
+      </div>
+      <div class="muted-sm">© <span id="year"></span> Wallerstedt Snickeri</div>
+    </div>
+  </footer>
+
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>
