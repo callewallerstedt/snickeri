@@ -1,212 +1,226 @@
 const express = require('express');
-const session = require('express-session');
 const multer = require('multer');
+const cookieParser = require('cookie-parser');
+const jwt = require('jsonwebtoken');
 const fs = require('fs');
 const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'callefix';
-const SESSION_SECRET = process.env.SESSION_SECRET || 'wallerstedt-snickeri-' + Math.random().toString(36).slice(2);
+const JWT_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || 'dev-secret-change-in-prod';
+const IS_VERCEL = !!process.env.VERCEL;
+const COOKIE_NAME = 'ws_auth';
 
+// Local file paths (used when not on Vercel)
 const DATA_DIR = path.join(__dirname, 'data');
 const UPLOAD_DIR = path.join(__dirname, 'public', 'uploads');
 const PORTFOLIO_FILE = path.join(DATA_DIR, 'portfolio.json');
 
-[DATA_DIR, UPLOAD_DIR].forEach(d => { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); });
-
-if (!fs.existsSync(PORTFOLIO_FILE)) fs.writeFileSync(PORTFOLIO_FILE, '[]');
-
-const readPortfolio = () => JSON.parse(fs.readFileSync(PORTFOLIO_FILE, 'utf8'));
-const writePortfolio = (data) => fs.writeFileSync(PORTFOLIO_FILE, JSON.stringify(data, null, 2));
-
-function slugify(s) {
-  return String(s || '')
-    .toLowerCase()
-    .replace(/å|ä/g, 'a').replace(/ö/g, 'o')
-    .replace(/ø/g, 'o').replace(/æ/g, 'ae')
-    .replace(/é|è|ê/g, 'e').replace(/ü/g, 'u')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9\s-]/g, '')
-    .trim()
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-');
+if (!IS_VERCEL) {
+  [DATA_DIR, UPLOAD_DIR].forEach(d => { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); });
+  if (!fs.existsSync(PORTFOLIO_FILE)) fs.writeFileSync(PORTFOLIO_FILE, '[]');
 }
 
-function uniqueSlug(base, items, ignoreId = null) {
-  let slug = base || 'projekt';
-  let n = 2;
-  while (items.some(i => i.id === slug && i.id !== ignoreId)) {
-    slug = `${base}-${n}`;
-    n++;
+// --- Storage abstraction ---
+async function readPortfolio() {
+  if (IS_VERCEL) {
+    const { kv } = require('@vercel/kv');
+    return (await kv.get('portfolio')) || [];
   }
-  return slug;
+  if (!fs.existsSync(PORTFOLIO_FILE)) return [];
+  return JSON.parse(fs.readFileSync(PORTFOLIO_FILE, 'utf8'));
 }
 
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true }));
-app.use(session({
-  secret: SESSION_SECRET,
-  resave: false,
-  saveUninitialized: false,
-  cookie: { maxAge: 7 * 24 * 60 * 60 * 1000, httpOnly: true, sameSite: 'lax' }
-}));
+async function writePortfolio(data) {
+  if (IS_VERCEL) {
+    const { kv } = require('@vercel/kv');
+    await kv.set('portfolio', data);
+  } else {
+    fs.writeFileSync(PORTFOLIO_FILE, JSON.stringify(data, null, 2));
+  }
+}
 
-app.use(express.static(path.join(__dirname, 'public')));
+async function uploadImage(file) {
+  if (IS_VERCEL) {
+    const { put } = require('@vercel/blob');
+    const ext = (path.extname(file.originalname) || '.jpg').toLowerCase();
+    const filename = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + ext;
+    const blob = await put(filename, file.buffer, {
+      access: 'public',
+      contentType: file.mimetype
+    });
+    return blob.url;
+  }
+  return '/uploads/' + file.filename;
+}
 
-const storage = multer.diskStorage({
+async function deleteImage(imageUrl) {
+  if (IS_VERCEL) {
+    const { del } = require('@vercel/blob');
+    try { await del(imageUrl); } catch (e) {}
+  } else {
+    const p = path.join(UPLOAD_DIR, path.basename(imageUrl));
+    if (fs.existsSync(p)) { try { fs.unlinkSync(p); } catch (e) {} }
+  }
+}
+
+// --- Multer (memory on Vercel, disk locally) ---
+const diskStorage = multer.diskStorage({
   destination: UPLOAD_DIR,
   filename: (req, file, cb) => {
     const ext = (path.extname(file.originalname) || '.jpg').toLowerCase();
-    const safe = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + ext;
-    cb(null, safe);
+    cb(null, Date.now() + '-' + Math.random().toString(36).slice(2, 8) + ext);
   }
 });
 const upload = multer({
-  storage,
-  limits: { fileSize: 15 * 1024 * 1024 },
+  storage: IS_VERCEL ? multer.memoryStorage() : diskStorage,
+  limits: { fileSize: 4 * 1024 * 1024 }, // 4MB — Vercel free tier request limit
   fileFilter: (req, file, cb) => {
-    if (/^image\/(jpeg|png|webp|gif|jpg)$/.test(file.mimetype)) cb(null, true);
+    if (/^image\/(jpeg|png|webp|jpg)$/.test(file.mimetype)) cb(null, true);
     else cb(new Error('Endast bilder tillåtna'));
   }
 });
 
-const requireAuth = (req, res, next) => {
-  if (req.session && req.session.authed) return next();
-  res.status(401).json({ error: 'Inte inloggad' });
-};
+// --- Middleware ---
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+app.use(express.static(path.join(__dirname, 'public')));
 
-// --- Public API ---
-app.get('/api/portfolio', (req, res) => {
-  res.json(readPortfolio());
-});
-
-app.get('/api/portfolio/:id', (req, res) => {
-  const item = readPortfolio().find(i => i.id === req.params.id);
-  if (!item) return res.status(404).json({ error: 'Hittades inte' });
-  res.json(item);
-});
+// --- Slug helper ---
+function slugify(s) {
+  return String(s || '').toLowerCase()
+    .replace(/å|ä/g, 'a').replace(/ö/g, 'o')
+    .replace(/[^a-z0-9\s-]/g, '').trim()
+    .replace(/\s+/g, '-').replace(/-+/g, '-');
+}
+function uniqueSlug(base, items) {
+  let slug = base || 'projekt'; let n = 2;
+  while (items.some(i => i.id === slug)) { slug = `${base}-${n}`; n++; }
+  return slug;
+}
 
 // --- Auth ---
 app.post('/api/login', (req, res) => {
   const { password } = req.body || {};
-  if (password === ADMIN_PASSWORD) {
-    req.session.authed = true;
-    return res.json({ ok: true });
-  }
-  res.status(401).json({ error: 'Fel lösenord' });
-});
-
-app.post('/api/logout', (req, res) => {
-  req.session.destroy(() => res.json({ ok: true }));
-});
-
-app.get('/api/auth', (req, res) => {
-  res.json({ authed: !!(req.session && req.session.authed) });
-});
-
-// --- Admin API ---
-app.post('/api/portfolio', requireAuth, (req, res) => {
-  const items = readPortfolio();
-  const { title, price, description } = req.body;
-  if (!title || !title.trim()) return res.status(400).json({ error: 'Titel krävs' });
-  const id = uniqueSlug(slugify(title), items);
-  const item = {
-    id,
-    title: title.trim(),
-    price: (price || '').trim(),
-    description: description || '',
-    images: []
-  };
-  items.push(item);
-  writePortfolio(items);
-  res.json(item);
-});
-
-app.put('/api/portfolio/:id', requireAuth, (req, res) => {
-  const items = readPortfolio();
-  const idx = items.findIndex(i => i.id === req.params.id);
-  if (idx < 0) return res.status(404).json({ error: 'Hittades inte' });
-  const { title, price, description } = req.body;
-  items[idx] = {
-    ...items[idx],
-    title: (title ?? items[idx].title).trim(),
-    price: (price ?? items[idx].price).trim(),
-    description: description ?? items[idx].description
-  };
-  writePortfolio(items);
-  res.json(items[idx]);
-});
-
-app.delete('/api/portfolio/:id', requireAuth, (req, res) => {
-  const items = readPortfolio();
-  const item = items.find(i => i.id === req.params.id);
-  if (!item) return res.status(404).json({ error: 'Hittades inte' });
-  (item.images || []).forEach(img => {
-    const p = path.join(UPLOAD_DIR, path.basename(img));
-    if (fs.existsSync(p)) { try { fs.unlinkSync(p); } catch (e) {} }
+  if (password !== ADMIN_PASSWORD) return res.status(401).json({ error: 'Fel lösenord' });
+  const token = jwt.sign({ admin: true }, JWT_SECRET, { expiresIn: '7d' });
+  res.cookie(COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: IS_VERCEL,
+    maxAge: 7 * 24 * 60 * 60 * 1000
   });
-  writePortfolio(items.filter(i => i.id !== req.params.id));
   res.json({ ok: true });
 });
 
-app.post('/api/portfolio/:id/images', requireAuth, upload.array('images', 10), (req, res) => {
-  const items = readPortfolio();
+app.post('/api/logout', (req, res) => {
+  res.clearCookie(COOKIE_NAME);
+  res.json({ ok: true });
+});
+
+app.get('/api/auth', (req, res) => {
+  const token = req.cookies?.[COOKIE_NAME];
+  if (!token) return res.json({ authed: false });
+  try { jwt.verify(token, JWT_SECRET); res.json({ authed: true }); }
+  catch (e) { res.json({ authed: false }); }
+});
+
+const requireAuth = (req, res, next) => {
+  const token = req.cookies?.[COOKIE_NAME];
+  if (!token) return res.status(401).json({ error: 'Inte inloggad' });
+  try { jwt.verify(token, JWT_SECRET); next(); }
+  catch (e) { res.status(401).json({ error: 'Session utgången' }); }
+};
+
+// --- Public API ---
+app.get('/api/portfolio', async (req, res) => {
+  res.json(await readPortfolio());
+});
+
+app.get('/api/portfolio/:id', async (req, res) => {
+  const items = await readPortfolio();
+  const item = items.find(i => i.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Hittades inte' });
+  res.json(item);
+});
+
+// --- Admin API ---
+app.post('/api/portfolio', requireAuth, async (req, res) => {
+  const items = await readPortfolio();
+  const { title, price, description } = req.body;
+  if (!title?.trim()) return res.status(400).json({ error: 'Titel krävs' });
+  const item = { id: uniqueSlug(slugify(title), items), title: title.trim(), price: (price || '').trim(), description: description || '', images: [] };
+  items.push(item);
+  await writePortfolio(items);
+  res.json(item);
+});
+
+app.put('/api/portfolio/:id', requireAuth, async (req, res) => {
+  const items = await readPortfolio();
   const idx = items.findIndex(i => i.id === req.params.id);
   if (idx < 0) return res.status(404).json({ error: 'Hittades inte' });
-  const newImages = (req.files || []).map(f => '/uploads/' + f.filename);
-  items[idx].images = [...(items[idx].images || []), ...newImages];
-  writePortfolio(items);
+  const { title, price, description } = req.body;
+  items[idx] = { ...items[idx], title: (title ?? items[idx].title).trim(), price: (price ?? items[idx].price).trim(), description: description ?? items[idx].description };
+  await writePortfolio(items);
   res.json(items[idx]);
 });
 
-app.delete('/api/portfolio/:id/images', requireAuth, (req, res) => {
+app.delete('/api/portfolio/:id', requireAuth, async (req, res) => {
+  const items = await readPortfolio();
+  const item = items.find(i => i.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Hittades inte' });
+  await Promise.all((item.images || []).map(img => deleteImage(img)));
+  await writePortfolio(items.filter(i => i.id !== req.params.id));
+  res.json({ ok: true });
+});
+
+app.post('/api/portfolio/:id/images', requireAuth, upload.array('images', 10), async (req, res) => {
+  const items = await readPortfolio();
+  const idx = items.findIndex(i => i.id === req.params.id);
+  if (idx < 0) return res.status(404).json({ error: 'Hittades inte' });
+  const newImages = await Promise.all((req.files || []).map(f => uploadImage(f)));
+  items[idx].images = [...(items[idx].images || []), ...newImages];
+  await writePortfolio(items);
+  res.json(items[idx]);
+});
+
+app.delete('/api/portfolio/:id/images', requireAuth, async (req, res) => {
   const { image } = req.body;
-  const items = readPortfolio();
+  const items = await readPortfolio();
   const idx = items.findIndex(i => i.id === req.params.id);
   if (idx < 0) return res.status(404).json({ error: 'Hittades inte' });
   items[idx].images = (items[idx].images || []).filter(i => i !== image);
-  const p = path.join(UPLOAD_DIR, path.basename(image));
-  if (fs.existsSync(p)) { try { fs.unlinkSync(p); } catch (e) {} }
-  writePortfolio(items);
+  await deleteImage(image);
+  await writePortfolio(items);
   res.json(items[idx]);
 });
 
-app.post('/api/portfolio/:id/reorder-images', requireAuth, (req, res) => {
+app.post('/api/portfolio/reorder', requireAuth, async (req, res) => {
   const { order } = req.body;
   if (!Array.isArray(order)) return res.status(400).json({ error: 'Ogiltig ordning' });
-  const items = readPortfolio();
-  const idx = items.findIndex(i => i.id === req.params.id);
-  if (idx < 0) return res.status(404).json({ error: 'Hittades inte' });
-  const set = new Set(items[idx].images || []);
-  const reordered = order.filter(x => set.has(x));
-  (items[idx].images || []).forEach(x => { if (!order.includes(x)) reordered.push(x); });
-  items[idx].images = reordered;
-  writePortfolio(items);
-  res.json(items[idx]);
-});
-
-app.post('/api/portfolio/reorder', requireAuth, (req, res) => {
-  const { order } = req.body;
-  if (!Array.isArray(order)) return res.status(400).json({ error: 'Ogiltig ordning' });
-  const items = readPortfolio();
+  const items = await readPortfolio();
   const map = new Map(items.map(i => [i.id, i]));
   const reordered = order.map(id => map.get(id)).filter(Boolean);
   items.forEach(i => { if (!order.includes(i.id)) reordered.push(i); });
-  writePortfolio(reordered);
+  await writePortfolio(reordered);
   res.json(reordered);
 });
 
-// --- Page routes ---
+// --- Page routes (local dev) ---
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.get('/kontakt', (req, res) => res.sendFile(path.join(__dirname, 'public', 'kontakt.html')));
 app.get('/produkt/:slug', (req, res) => res.sendFile(path.join(__dirname, 'public', 'product.html')));
 
 app.use((err, req, res, next) => {
-  if (err && err.message) return res.status(400).json({ error: err.message });
+  if (err?.message) return res.status(400).json({ error: err.message });
   res.status(500).json({ error: 'Serverfel' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Wallerstedt Snickeri körs på http://localhost:${PORT}`);
-});
+// Start locally, export for Vercel
+if (!IS_VERCEL && require.main === module) {
+  app.listen(PORT, () => console.log(`Wallerstedt Snickeri körs på http://localhost:${PORT}`));
+}
+
+module.exports = app;
