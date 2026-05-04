@@ -22,11 +22,18 @@ if (!IS_VERCEL) {
   if (!fs.existsSync(PORTFOLIO_FILE)) fs.writeFileSync(PORTFOLIO_FILE, '[]');
 }
 
-// --- Storage abstraction ---
+// --- Storage abstraction (Neon Postgres on Vercel, JSON file locally) ---
+async function ensureTable() {
+  const { sql } = require('@vercel/postgres');
+  await sql`CREATE TABLE IF NOT EXISTS portfolio_store (id INT PRIMARY KEY, data TEXT NOT NULL DEFAULT '[]')`;
+}
+
 async function readPortfolio() {
   if (IS_VERCEL) {
-    const { kv } = require('@vercel/kv');
-    return (await kv.get('portfolio')) || [];
+    await ensureTable();
+    const { sql } = require('@vercel/postgres');
+    const { rows } = await sql`SELECT data FROM portfolio_store WHERE id = 1`;
+    return rows[0] ? JSON.parse(rows[0].data) : [];
   }
   if (!fs.existsSync(PORTFOLIO_FILE)) return [];
   return JSON.parse(fs.readFileSync(PORTFOLIO_FILE, 'utf8'));
@@ -34,8 +41,10 @@ async function readPortfolio() {
 
 async function writePortfolio(data) {
   if (IS_VERCEL) {
-    const { kv } = require('@vercel/kv');
-    await kv.set('portfolio', data);
+    await ensureTable();
+    const { sql } = require('@vercel/postgres');
+    const json = JSON.stringify(data);
+    await sql`INSERT INTO portfolio_store (id, data) VALUES (1, ${json}) ON CONFLICT (id) DO UPDATE SET data = ${json}`;
   } else {
     fs.writeFileSync(PORTFOLIO_FILE, JSON.stringify(data, null, 2));
   }
